@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Spotify API
 
 This is an API for querying a database with songs and artists from Spotify. This dataset covers the songs and artists from 2019, 2020 and 2021.
@@ -52,3 +53,6 @@ Despite being a group project, I ended up being the sole developer due to lack o
 API: http://95.179.148.117:3000 \
 Client: http://95.179.148.117/ \
 API Specifications: http://95.179.148.117:81
+=======
+# WebEngineering-2022
+>>>>>>> f8ee51805bac600cf3bf7fd05366ebc5bdbbb827
