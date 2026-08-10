@@ -1,0 +1,567 @@
+openapi: "3.0.2"
+info: 
+  title: Spotify Songs API
+  version: "1.0"
+  description: |
+    An API for querying a database with songs and artists from Spotify. This dataset covers the songs and artists from the years 2019, 2020 and 2021.
+  
+servers:
+  - url: http://95.179.148.117:3000
+  - url: http://localhost:3000
+
+components:
+  schemas:
+    Song:
+      type: object
+      required:
+        - name
+        - releaseDate
+        - popularity
+        - artists
+      properties:
+        id:
+          type: string
+          description: Unique song ID
+          readOnly: true
+        name:
+          type: string
+          description: Name of the song
+        date:
+          type: string
+          format: date
+          description: Release date of the song
+        popularity:
+          type: integer
+          description: Song popularity within the range of 0 to 100
+        artists:
+          type: array
+          items:
+            type: string 
+            description: ID of the artist
+          description: Array of song artists IDs
+
+
+    Artist:
+      type: object
+      required:
+        - "artistName"
+      properties:
+        artistName:
+          type: string
+          description: Name of the artist
+        id:
+          type: string
+          readOnly: true
+        numberOfSongs:
+          type: integer
+          description: Amount of songs released
+          readOnly: true
+        earliestReleaseByDate:
+          readOnly: true
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/Song"
+          description: Earliest release by date
+        latestReleaseByDate:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/Song"
+          description: Latest release by date
+          readOnly: true
+        mostPopularSong:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/Song"
+          description: Highest popularity among all songs
+          readOnly: true
+
+  parameters:
+    query:
+      name: query
+      in: query
+      required: true
+      description: Artist name or artist id
+      example: Bruno Mars
+      schema:
+        type: string
+
+    song-name:
+      name: songName
+      in: query
+      required: false
+      example: Watermelon Sugar
+      description: Song name to query
+      schema:
+        type: string
+
+    song-id:
+      name: songId
+      in: path
+      required: true
+      description: Song id to query
+      schema:
+        type: string
+    
+    artist-id:
+      name: artistId
+      in: path
+      required: true
+      description: Artist id to query
+      schema:
+        type: string
+    
+    artist-name:
+      name: artistName
+      in: query
+      required: false
+      example: Bruno Mars
+      description: Artist name to query
+      schema:
+        type: string
+    
+    year:
+      name: year
+      in: query
+      required: true
+      description: Filter within this year 
+      schema:
+        type: integer
+        format: YYYY
+        default: 2019
+    
+    limit:
+      name: limit
+      in: query
+      required: false
+      description: Limit to the response size
+      schema:
+        type: integer
+        default: 100
+        maximum: 1000
+    
+    batch-size:
+      name: batch-size
+      in: query
+      required: false
+      description: Batch size of the return values
+      schema:
+        type: integer
+        default: 10
+        enum: [10, 20, 50, 100]
+    
+    type-query:
+      in: query
+      name: type
+      schema: 
+        type: string
+        default: json
+        enum: 
+          - csv
+          - json
+
+  responses:
+    NoResults:
+      description: No results
+
+    NotFound:
+      description: Resource not found
+
+    ServerError:
+      description: Server error; no results, try again later
+    
+    BadRequest:
+      description: Malformed request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error-message:
+                type: string
+                description: Error message detailing the problem with the request
+
+paths:
+  /songs/top:
+    get:
+      tags: 
+        - Songs
+      description: |
+        Retrieve the a list of top N songs by year
+      summary:
+        Get top N songs by year
+      parameters:
+        - $ref: "#/components/parameters/year"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/batch-size"
+        - $ref: "#/components/parameters/type-query"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Song"
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
+  /songs/findByName:
+    get:
+      tags: 
+        - Songs
+      description: |
+        Retrieve a list of all songs with a given name
+      summary: |
+        Get a list of songs by name
+      parameters:
+        - $ref: "#/components/parameters/song-name"
+        - $ref: "#/components/parameters/type-query"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Song"
+            text/csv:
+              schema:
+                type: string
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+  /songs:
+    post:
+      tags:
+        - "Songs"
+      description: Add a new song to the song collection with given information
+      summary: Add a new song
+      parameters:
+        - $ref: "#/components/parameters/type-query"
+      requestBody:
+        description: Request body
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Song"
+      responses:
+        '201':
+          description: Song created successfully
+          content:
+            application/json:
+              schema:
+                type: string
+                description: ID of newly created song
+                example: 35iwgR4jXetI318WEWsa1Q
+            text/csv:
+              schema:
+                type: string
+          headers:
+            Location:
+              schema:
+                type: string
+              description: The URL of the newly-created song
+        '400':
+          $ref: "#/components/responses/BadRequest"      
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+
+  /songs/{songId}:
+    get:
+      tags:
+        - "Songs"
+      description: Retrieve all information for a specific song by its id
+      summary: Get a song
+      parameters:
+        - $ref: "#/components/parameters/song-id"
+        - $ref: "#/components/parameters/type-query"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Song"
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '5XX':
+          $ref: "#/components/responses/ServerError"   
+    patch:
+      tags:
+        - "Songs"
+      description: Update a song in a song collection given an id
+      summary: Update a song
+      parameters:
+        - $ref: "#/components/parameters/song-id"
+        - $ref: "#/components/parameters/type-query"
+      requestBody:
+        description: Request body
+        required: true
+        content:
+          application/json:
+            schema: 
+              $ref: "#/components/schemas/Song"
+      responses:
+        '200':
+          description: Song update, returns updated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Song"
+            text/csv:
+              schema:
+                type: string
+          headers:
+            Location:
+              schema:
+                type: string
+                description: The URL of the updated song
+        '400':
+          $ref: "#/components/responses/BadRequest"
+
+        '404':
+          $ref: "#/components/responses/NotFound"
+
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+    
+    delete:
+      tags:
+        - "Songs"
+      description: Delete a song from a collection given its id
+      summary: Delete a song
+      parameters:
+        - $ref: "#/components/parameters/song-id"
+      responses:
+        '204':
+          $ref: "#/components/responses/NoResults"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+  
+  /artists/top:
+    get:
+      tags:
+        - "Artists"
+      description: Retrieve the a list of top N artists by year
+      summary: Get top N artists by year
+      parameters:
+        - $ref: "#/components/parameters/year"
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/batch-size"
+        - $ref: "#/components/parameters/type-query"
+      responses:
+        '200':
+          description: Return an array of top N artists broken up in batches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Artist'
+            text/csv:
+              schema:
+                type: string
+                
+        '400':
+          $ref: "#/components/responses/BadRequest"
+
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+
+  /artists/findByName:
+    get:
+      tags:
+        - "Artists"
+      description: Retrieve the artist summaries by name
+      summary: Get artist summary by name
+      parameters:
+        - $ref: "#/components/parameters/artist-name"
+        - $ref: "#/components/parameters/type-query"
+      responses:
+        '200':
+          description: Returns a list with all artists matching the search criteria
+          content:
+            application/json spotify:
+              schema:
+                type: array
+                items: 
+                  $ref: "#/components/schemas/Artist"
+            text/csv:
+              schema:
+                type: string
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+
+  /artists:
+    post:
+      tags:
+        - "Artists"
+      description: Add a new artist to the artists collection with given information
+      summary: Add a new artist
+      parameters:
+        - $ref: '#/components/parameters/type-query'
+      requestBody:
+        description: Request body
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Artist"
+      responses:
+        '201':
+          description: Artist created successfully
+          content:
+            application/json:
+              schema:
+                type: string
+                description: ID of newly created artist
+                example: 35iwgR4jXetI318WEWsa1Q
+            text/csv:
+              schema:
+                type: string
+          headers:
+            Location:
+              schema:
+                type: string
+              description: The URL of the newly-created artist  
+        '400':
+          $ref: "#/components/responses/BadRequest"   
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+
+  /artists/{artistId}:
+    get:
+      tags:
+        - "Artists"
+      description: Retrieve a summary of an artist by id or name
+      summary: Get an artist
+      parameters:
+        - $ref: "#/components/parameters/artist-id"
+        - $ref: "#/components/parameters/type-query"
+      responses:
+        '200':
+          description: Returns an object with the artist
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Artist"
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+    patch:
+      tags:
+        - "Artists"
+      description: Update an artist in the artists collection given an id
+      summary: Update an artist
+      parameters:
+        - $ref: "#/components/parameters/artist-id"
+        - $ref: "#/components/parameters/type-query"
+      requestBody:
+        description: Request body
+        required: true
+        content:
+          application/json:
+            schema: 
+              $ref: "#/components/schemas/Artist"
+      responses:
+        '200':
+          description: Artist update, returns updated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Song"
+            text/csv:
+              schema:
+                type: string
+          headers:
+            Location:
+              schema:
+                type: string
+                description: The URL of the updated artist
+        '400':
+          $ref: "#/components/responses/BadRequest"
+
+        '404':
+          $ref: "#/components/responses/NotFound"
+
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags:
+        - "Artists"
+      description: Delete an artist from the artists collection given its id
+      summary: Delete an artist
+      parameters:
+        - $ref: "#/components/parameters/artist-id"
+      responses:
+        '204':
+          $ref: "#/components/responses/NoResults"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+  
+  /artists/allSongs:
+    get:
+      tags: 
+        - 'Artists'
+      description: Get all the songs of an artist given its ID or name, if more than 1 artist exists with the given name their songs will be returned as well
+      summary: Get all songs of an artist
+      parameters:
+        - $ref: "#/components/parameters/query"
+        - $ref: "#/components/parameters/type-query"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                    oneOf:
+                      - $ref: "#/components/schemas/Song"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '5XX':
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags:
+        - 'Artists'
+      description: Delete all the songs of an artist given its ID or name, if more than 1 artist exists with the given name their songs will be deleted as well
+      summary: Delete all songs of an artist
+      parameters:
+        - $ref: "#/components/parameters/query"
+      responses:
+        '204':
+          $ref: "#/components/responses/NoResults"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '5XX':
+          $ref: "#/components/responses/ServerError"
